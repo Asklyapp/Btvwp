@@ -47,21 +47,46 @@ jobs:
           "Using SDK $($dir.Name)"
           "SDK=$($dir.Name)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
 
-      - name: Build UWP package
+      # Build A: normal .NET runtime (CoreCLR). Does not need the .NET Native compiler, which is broken on the runner image.
+      - name: Build UWP package (CoreCLR)
+        id: coreclr
+        continue-on-error: true
         run: >
           msbuild WindowsApp/BlueBerryTV.UWP/BlueBerryTV.UWP.csproj /restore
           /p:Configuration=Release /p:Platform=${{ matrix.platform }}
+          /p:UseDotNetNativeToolchain=false
           /p:TargetPlatformVersion=${{ env.SDK }} /p:AppxBundle=Never /p:UapAppxPackageBuildMode=SideloadOnly
           /p:AppxPackageSigningEnabled=true
           /p:PackageCertificateKeyFile=${{ github.workspace }}/key.pfx
           /p:PackageCertificatePassword=bbtv
-          /p:AppxPackageDir=${{ github.workspace }}/out/
+          /p:AppxPackageDir=${{ github.workspace }}/out-coreclr/
+
+      # Build B (bonus, may fail): .NET Native, self-contained, no extra framework package needed.
+      - name: Build UWP package (.NET Native, optional)
+        continue-on-error: true
+        run: >
+          msbuild WindowsApp/BlueBerryTV.UWP/BlueBerryTV.UWP.csproj /restore /t:Rebuild
+          /p:Configuration=Release /p:Platform=${{ matrix.platform }}
+          /p:UseDotNetNativeToolchain=true
+          /p:TargetPlatformVersion=${{ env.SDK }} /p:AppxBundle=Never /p:UapAppxPackageBuildMode=SideloadOnly
+          /p:AppxPackageSigningEnabled=true
+          /p:PackageCertificateKeyFile=${{ github.workspace }}/key.pfx
+          /p:PackageCertificatePassword=bbtv
+          /p:AppxPackageDir=${{ github.workspace }}/out-native/
+
+      - name: Fail if no package was produced
+        shell: pwsh
+        run: |
+          $a = Get-ChildItem -Recurse -Filter *.appx -Path out-coreclr, out-native -ErrorAction SilentlyContinue
+          if (-not $a) { throw "No .appx was produced - open the two build steps above and send me the last error lines" }
+          $a | ForEach-Object FullName
 
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: BlueBerryTV-${{ matrix.platform }}
-          if-no-files-found: error
+          if-no-files-found: warn
           path: |
-            out/**/*.appx
-            out/**/Dependencies/**
+            out-coreclr/**
+            out-native/**
             BlueBerryTV.cer

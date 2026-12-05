@@ -52,3 +52,5 @@ UWP (C# + XAML) app, min OS 10.0.15063 (Creators Update). Push to `main` -> Acti
 open the phone's Device Portal in a browser -> Apps -> upload the `.appx` plus everything in `Dependencies/ARM`, and install `BlueBerryTV.cer`
 (Device Portal -> Apps, or open the .cer on the phone). Ported: sign-in, Home/Movies/TV rails, search, details + season/episode picker, My List, playback
 via the provider page. Not ported yet: sign-up, cloud sync, Continue Watching, Skip Intro / Next Episode.
+
+Install the package from `out-coreclr` (needs the `.appx` plus the `Dependencies/ARM` files next to it). `out-native` only exists if the optional .NET Native build worked.
