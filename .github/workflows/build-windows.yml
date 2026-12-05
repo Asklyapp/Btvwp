@@ -61,6 +61,11 @@ jobs:
           /p:PackageCertificatePassword=bbtv
           /p:AppxPackageDir=${{ github.workspace }}/out-coreclr/
 
+      - name: Clean build folders (so Build B restores its own packages)
+        shell: pwsh
+        run: |
+          Remove-Item WindowsApp/BlueBerryTV.UWP/obj, WindowsApp/BlueBerryTV.UWP/bin -Recurse -Force -ErrorAction SilentlyContinue
+
       # Build B (bonus, may fail): .NET Native.
       - name: Build UWP package (.NET Native, optional)
         continue-on-error: true
