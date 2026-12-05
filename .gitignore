@@ -1,0 +1,4 @@
+*.xcodeproj
+Support/Info.plist
+build/
+*.ipa

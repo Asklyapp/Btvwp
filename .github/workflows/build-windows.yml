@@ -1,0 +1,43 @@
+name: Build BlueBerry TV (Windows 10 Mobile, sideload)
+
+on:
+  push:
+    branches: [main]
+    paths: ['WindowsApp/**', '.github/workflows/build-windows.yml']
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    strategy:
+      matrix:
+        platform: [ARM, x86]   # ARM = real phones, x86 = phone emulator / PC
+    steps:
+      - uses: actions/checkout@v4
+      - uses: microsoft/setup-msbuild@v2
+
+      - name: Create self-signed sideload certificate
+        shell: pwsh
+        run: |
+          $cert = New-SelfSignedCertificate -Type Custom -Subject "CN=BlueBerry" -KeyUsage DigitalSignature -FriendlyName "BlueBerry TV" -CertStoreLocation "Cert:\CurrentUser\My" -TextExtension @("2.5.29.37={text}1.3.6.1.5.5.7.3.3", "2.5.29.19={text}")
+          $pw = ConvertTo-SecureString -String "bbtv" -Force -AsPlainText
+          Export-PfxCertificate -Cert $cert -FilePath "$env:GITHUB_WORKSPACE\key.pfx" -Password $pw
+          Export-Certificate -Cert $cert -FilePath "$env:GITHUB_WORKSPACE\BlueBerryTV.cer"
+
+      - name: Build UWP package
+        run: >
+          msbuild WindowsApp/BlueBerryTV.UWP/BlueBerryTV.UWP.csproj /restore
+          /p:Configuration=Release /p:Platform=${{ matrix.platform }}
+          /p:AppxBundle=Never /p:UapAppxPackageBuildMode=SideloadOnly
+          /p:AppxPackageSigningEnabled=true
+          /p:PackageCertificateKeyFile=${{ github.workspace }}/key.pfx
+          /p:PackageCertificatePassword=bbtv
+          /p:AppxPackageDir=${{ github.workspace }}/out/
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BlueBerryTV-${{ matrix.platform }}
+          path: |
+            out/**/*.appx
+            out/**/Dependencies/**
+            BlueBerryTV.cer
