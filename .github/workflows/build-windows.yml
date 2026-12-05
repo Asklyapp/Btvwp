@@ -47,12 +47,32 @@ jobs:
           "Using SDK $($dir.Name)"
           "SDK=$($dir.Name)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
 
+      # Restore in its own msbuild call. Legacy UWP projects evaluate the NuGet target framework (UAP) only after restore,
+      # so combining /restore with the build is what produced "One of your dependencies requires the .NET Framework".
+      - name: Restore NuGet packages (UWP)
+        shell: pwsh
+        run: |
+          $proj = "WindowsApp/BlueBerryTV.UWP/BlueBerryTV.UWP.csproj"
+          $candidates = @($env:SDK) + (Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\Platforms\UAP" -ErrorAction SilentlyContinue |
+            Where-Object { $_.Name -match '^10\.0\.\d+\.0$' } | Sort-Object { [version]$_.Name } -Descending | ForEach-Object Name) | Select-Object -Unique
+          $ok = $false
+          foreach ($sdk in $candidates) {
+            Write-Host "=== Restore with TargetPlatformVersion=$sdk ==="
+            Remove-Item WindowsApp/BlueBerryTV.UWP/obj -Recurse -Force -ErrorAction SilentlyContinue
+            msbuild $proj -t:Restore -p:RestoreProjectStyle=PackageReference -p:RestoreForce=true -p:RestoreUseStaticGraphEvaluation=false -p:Configuration=Release -p:Platform=${{ matrix.platform }} -p:TargetPlatformVersion=$sdk -v:minimal
+            if ($LASTEXITCODE -eq 0 -and (Test-Path WindowsApp/BlueBerryTV.UWP/obj/project.assets.json)) {
+              "SDK=$sdk" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+              $ok = $true; break
+            }
+          }
+          if (-not $ok) { throw "NuGet restore failed for every installed SDK" }
+
       # Build A: normal .NET runtime (CoreCLR). Does not need the .NET Native compiler, which is broken on the runner image.
       - name: Build UWP package (CoreCLR)
         id: coreclr
         continue-on-error: true
         run: >
-          msbuild WindowsApp/BlueBerryTV.UWP/BlueBerryTV.UWP.csproj /restore /v:minimal "/flp1:logfile=${{ github.workspace }}/A-errors.log;errorsonly"
+          msbuild WindowsApp/BlueBerryTV.UWP/BlueBerryTV.UWP.csproj /v:minimal "/flp1:logfile=${{ github.workspace }}/A-errors.log;errorsonly"
           /p:Configuration=Release /p:Platform=${{ matrix.platform }}
           /p:UseDotNetNativeToolchain=false
           /p:TargetPlatformVersion=${{ env.SDK }} /p:AppxBundle=Never /p:UapAppxPackageBuildMode=SideloadOnly
@@ -61,16 +81,17 @@ jobs:
           /p:PackageCertificatePassword=bbtv
           /p:AppxPackageDir=${{ github.workspace }}/out-coreclr/
 
-      - name: Clean build folders (so Build B restores its own packages)
+      - name: Clean build output (keep restored packages)
         shell: pwsh
         run: |
-          Remove-Item WindowsApp/BlueBerryTV.UWP/obj, WindowsApp/BlueBerryTV.UWP/bin -Recurse -Force -ErrorAction SilentlyContinue
+          Remove-Item WindowsApp/BlueBerryTV.UWP/bin -Recurse -Force -ErrorAction SilentlyContinue
+          Get-ChildItem WindowsApp/BlueBerryTV.UWP/obj -Directory -ErrorAction SilentlyContinue | Remove-Item -Recurse -Force
 
       # Build B (bonus, may fail): .NET Native.
       - name: Build UWP package (.NET Native, optional)
         continue-on-error: true
         run: >
-          msbuild WindowsApp/BlueBerryTV.UWP/BlueBerryTV.UWP.csproj /restore /t:Rebuild /v:minimal "/flp1:logfile=${{ github.workspace }}/B-errors.log;errorsonly"
+          msbuild WindowsApp/BlueBerryTV.UWP/BlueBerryTV.UWP.csproj /t:Rebuild /v:minimal "/flp1:logfile=${{ github.workspace }}/B-errors.log;errorsonly"
           /p:Configuration=Release /p:Platform=${{ matrix.platform }}
           /p:UseDotNetNativeToolchain=true
           /p:TargetPlatformVersion=${{ env.SDK }} /p:AppxBundle=Never /p:UapAppxPackageBuildMode=SideloadOnly

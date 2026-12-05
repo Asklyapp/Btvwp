@@ -22,6 +22,8 @@
     <AppxAutoIncrementPackageRevision>False</AppxAutoIncrementPackageRevision>
     <AppxSymbolPackageEnabled>False</AppxSymbolPackageEnabled>
     <HoursBetweenUpdateChecks>0</HoursBetweenUpdateChecks>
+    <RestoreProjectStyle>PackageReference</RestoreProjectStyle>
+    <PackageTargetFallback>$(PackageTargetFallback);portable-net45+win8+wp8+wpa81;</PackageTargetFallback>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)' == 'Debug'">
     <DebugSymbols>true</DebugSymbols><OutputPath>bin\$(Platform)\Debug\</OutputPath>
