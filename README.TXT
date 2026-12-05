@@ -1,0 +1,38 @@
+Blueberry OS 1.5 - boot screen + lock screen + home screen (ported from the web build, SlurpOS5).
+
+BUILD
+  make            kernel + boot loader + BlueberryOS.iso   (needs gcc 32-bit target, as, ld, objcopy, python3)
+  make clean
+  tests/run.sh    render regression test (runs on a PC): draws the screens through the real modules and compares
+                  checksums with tests/golden_*.txt.  After an intended visual change: tests/run.sh --update
+
+FOLDERS
+  boot/       boot.S = stage loader (loads the kernel above 1 MB, picks the VESA mode), mbr.bin, BOOT.BIN (built from boot.S)
+  kernel/     main.c (startup only), entry.S, link.ld (kernel is linked at 0x100000), heap.c, string.c, timer.c (PIT), rtc.c (CMOS clock), util.c
+  drivers/    framebuffer.c (back buffer -> video memory), mouse.c (PS/2), usb.c (xHCI / EHCI / UHCI + HID touch/tablet/mouse)
+  gfx/        draw.c (shapes), text.c, layer.c (layers + compositing), tex.c (textures + alpha), blur.c
+  ui/         boot_screen.c, wallpaper.c, lock_screen.c, status_bar.c, home_screen.c (icons, dock, pager),
+              phone.c (lock/unlock state + scene), anim.c (curves), cursor.c, debug_overlay.c, shell.c (main loop, gestures)
+  include/    one header per module (ui.h = everything in ui/, config.h = the tweakable numbers)
+  assets/     font.c, icons.c (generated), inflate.c
+  tools/      mkiso.py, mkiso_xorriso.py, fontgen.py, icongen.py (run these from assets/: they write font.c / icons.c into the current folder)
+  tests/      host-side render test
+
+TWEAKS: include/config.h  (SHOW_FPS, BOOT_MS, AUTO_LOCK_MS, ZONE_CSS_PX, SHOW_DEBUG, the ENT_* numbers = the unlock fly-in, same names as ENTER in script.js).
+
+MEMORY MAP: boot loader 0x7C00, kernel 0x100000-0x200000 (max ~1 MB incl. bss), USB DMA 0x200000-0x300000, screen back buffer at 0x400000, heap after it.
+Big buffers should be allocated at run time (alloc), not static, so the kernel's bss stays small.
+
+HISTORY
+v1.4 smoothness: 120 Hz frame pacing that falls back to 60 Hz, microsecond clock, time-based animation, fast memcpy/memset, only changed pixels are written to video memory, faster icon scaling for the unlock fly-in.
+v1.5: tuned for slow/emulated CPUs (UTM SE): clock icon no longer redrawn while moving (8 Hz idle), no per-pixel diff on present, nearest-neighbour fly-in sooner, locked wallpaper cached, fps readout cached, USB poll gap adapts.
+v1.5 (this version): new boot loader (kernel above 1 MB, up to ~1 MB size) and the source split into modules. No visual change: the render test output is identical to the old single-file kernel.
+
+ARM64 (v1.6)
+  Makefile.arm64   builds build/arm64/BlueberryOS-arm64.Image for the QEMU "virt" machine (needs aarch64-linux-gnu-gcc + binutils).
+                   In UTM: new VM > Emulate > Other, architecture ARM64, machine "virt", boot from "Kernel Image" = that file.
+                   Display card: virtio-ramfb (or ramfb). USB: keep the default xHCI + tablet. 1 GB RAM is plenty (it needs >= 256 MB).
+  kernel/entry_arm64.S, link_arm64.ld   boot code + page tables (kernel at 0x40080000)
+  kernel/arm_boot.c (serial + start), kernel/exc.c (red crash screen: K = vector, S = ESR, L = ELR, F = FAR), drivers/ramfb.c (screen via fw_cfg)
+  Everything else is the same C code as the x86 build; the x86 parts are behind #ifdef __aarch64__ (timer, rtc, mouse, usb PCI access, memcpy, sin/cos).
+  Screen size / time zone: ARM_FB_W, ARM_FB_H, ARM_TZ_MIN in include/config.h.

@@ -1,0 +1,13 @@
+name: Build ARM64 image
+on: [workflow_dispatch, push]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y gcc-aarch64-linux-gnu binutils-aarch64-linux-gnu
+      - run: make -f Makefile.arm64
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BlueberryOS-arm64
+          path: build/arm64/BlueberryOS-arm64.Image

@@ -1,0 +1,62 @@
+#ifndef BB_UI_H
+#define BB_UI_H
+#include "types.h"
+#include "gfx.h"
+#include "rtc.h"
+
+/* ---- boot screen (ui/boot_screen.c) */
+void boot_screen_init(void);
+void boot_draw(void);
+void boot_progress(u32 t0);       /* runs the progress bar until BOOT_MS have passed */
+void boot_fade_out(void);         /* fades the boot screen out over the lock screen */
+
+/* ---- wallpaper (ui/wallpaper.c) */
+extern u32 *WALL; extern int BWd,BHt,WOX,WOY;
+void wall_init(void);
+void wall_blit(float z);
+
+/* ---- lock screen / status bar (ui/lock_screen.c, ui/status_bar.c) */
+extern Layer LOCK,STI,STT;
+void lock_build(void);
+void status_build(void);
+void clock_build(void);
+
+/* ---- phone state: the lock spring (ui/phone.c) */
+extern int locked,unlocking,lockingDown,lockvis,Lmoving,Ldone;   /* Ldone: 1 = lockingDown ends, 2 = unlock finished */
+extern float Ly,Lv,Lt;                                           /* position / velocity / target of the lock screen (px, px/s) */
+extern int dirty,cdirty;                                         /* cdirty: only the clock icon changed */
+extern struct tm T;
+void scene_draw(void);                                           /* the phone screen for the current state, into bb */
+void lock_now(void);
+void unlock_now(float vy,u32 n,u32 nu,u32*idle0);
+int spring_step(float dt);
+
+/* ---- home screen (ui/home_screen.c) */
+#define IPX 128                 /* artwork size                                                                      */
+#define PER 20                  /* MAX_ROWS (5) x COLS (4): icons per page                                           */
+typedef struct{u32*hi,*lo;Layer l1,l3;int lx,ly,lw,lh,gx,gy;}Ico;   /* hi: artwork + rounded mask / lo: at layout size / l1,l3: label at 1x and 3x / g: position */
+extern Ico IC[40]; extern int IW,pages;
+extern float Ps,Pt,Pv; extern int Pmov;                                      /* the pager: position / target / velocity (px) */
+extern int pd,pdr; extern float pdx0,pdsx,pdlx,pdv; extern u32 pdlt;         /* page drag */
+extern int entering,entP; extern u32 ent_t0,NOW;                             /* the unlock fly-in */
+void home_init(void);
+void home_scene(float q);
+void flat_build(void);
+int home_ox(void);
+float band(float x);
+int pspring(float dt);
+void clock_icon_update(u32 n);
+
+/* ---- pointer dot and presenting (ui/cursor.c) */
+void cursor_move(void);
+void present(void);
+void present_rect(int x,int y,int w,int h);
+
+/* ---- fps / usb debug overlay (ui/debug_overlay.c) */
+extern u32 fps_v,cost_us; extern Layer FPSL;
+extern char dbgA[64],dbgB[64],dbgC[64];
+void debug_draw(void);
+
+/* ---- the main loop (ui/shell.c) */
+void shell_run(void);
+#endif
