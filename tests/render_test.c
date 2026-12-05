@@ -68,5 +68,14 @@ int main(int argc,char**argv){
   mx=SX+sw/3; my=SY+sh/2; mb=0; touch_only=0; present(); dumpfb("present + pointer");
   mb=1; present(); dumpfb("present + pressed");
   present_rect(10,10,60,60); dumpfb("present_rect");
+  /* app windows: open from an icon, swipe-drag, close (fixed 1/120 s steps: deterministic) */
+  locked=0; lockvis=0; lockingDown=0; Ly=-(float)sh; entering=0; Ps=Pt=0; app_init();
+  app_launch(5); dump("app launch");
+  for(int i=0;i<12;i++)app_step(1.f/120.f); dump("app open 0.1s");
+  for(int i=0;i<24;i++)app_step(1.f/120.f); dump("app open 0.3s");
+  for(int i=0;i<240;i++)app_step(1.f/120.f); dump("app open rest");
+  app_drag_begin(); app_drag(30.f,150.f,1000); dump("app drag"); app_release(150.f,.7f*PS,1010);
+  for(int i=0;i<18;i++)app_step(1.f/120.f); dump("app closing 0.15s");
+  for(int i=0;i<600;i++)app_step(1.f/120.f); dump("app closed");
   return 0;
 }

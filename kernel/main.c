@@ -20,7 +20,7 @@ void kmain(struct bootinfo*info){
   rtc(&T);
   wall_init();
   int sth=(int)(14.f*U)+2; layer_make(&LOCK,sw,sh); layer_make(&STI,sw,sth); layer_make(&STT,sw,sth); layer_make(&FPSL,sw,(int)(6.f*U)+2);
-  lock_build(); status_build(); clock_build(); home_init();
+  lock_build(); status_build(); clock_build(); home_init(); app_init();
   input_init();
   boot_progress(t0);
   boot_fade_out();

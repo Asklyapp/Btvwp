@@ -45,3 +45,11 @@ v1.7 (layers, no visual change)
   v1.7b: touch is now one call for ui/ and the kernel: input_init() / input_poll() (include/pointer.h, drivers/mouse.c). ui/ and kernel/main.c no longer name USB or PS/2.
   v1.7c: VM screen is 360x740 (half of the J4 panel) because UTM SE has no JIT and a full-size screen ran at ~2 fps. Change ARM_FB_W/H in config.h to 720x1480 for the phone.
   v1.7d: VM screen is now 288x608 (smaller window, fewer pixels). Use 720x1480 on the real phone / a fast VM: change ARM_FB_W/H in config.h.
+
+v1.8 (app windows)
+Tapping an icon opens an empty app: ui/app_window.c, ported from script.js (launch / goHome / applyWin / dragApp / the home recede springs). The window springs out of
+the icon (height leads on the kicked 144 spring, width on the 400 spring), the icon artwork stays pinned square at the top with its bottom edge stretched down to
+fill the window ("icon filling") and dissolves into the app, the home screen zooms back and blurs behind it, the wallpaper zooms in. Swipe up from the bottom strip:
+the window follows the finger, then shrinks back into its icon (flick or long swipe) while the home screen zooms back. Interrupted moves melt into the normal path.
+Apps are plain APP_BG rectangles (include/config.h) until real apps exist. Not ported: Dynamic Island suck-in, widgets, app switcher (the middle swipe range goes home), dock slide.
+tests/app_frames.c dumps PPM frames of the animation on a PC (see its header). tests/run.sh has 7 new checks at the end of each golden file.

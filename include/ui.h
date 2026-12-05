@@ -34,7 +34,7 @@ int spring_step(float dt);
 /* ---- home screen (ui/home_screen.c) */
 #define IPX 128                 /* artwork size                                                                      */
 #define PER 20                  /* MAX_ROWS (5) x COLS (4): icons per page                                           */
-typedef struct{u32*hi,*lo;Layer l1,l3;int lx,ly,lw,lh,gx,gy;}Ico;   /* hi: artwork + rounded mask / lo: at layout size / l1,l3: label at 1x and 3x / g: position */
+typedef struct{u32*hi,*lo,*art;Layer l1,l3;int lx,ly,lw,lh,gx,gy;}Ico;   /* hi: artwork + rounded mask / lo: at layout size / art: the plain square artwork (the app window pins it to its top) / l1,l3: label at 1x and 3x / g: position */
 extern Ico IC[40]; extern int IW,pages;
 extern float Ps,Pt,Pv; extern int Pmov;                                      /* the pager: position / target / velocity (px) */
 extern int pd,pdr; extern float pdx0,pdsx,pdlx,pdv; extern u32 pdlt;         /* page drag */
@@ -46,6 +46,27 @@ int home_ox(void);
 float band(float x);
 int pspring(float dt);
 void clock_icon_update(u32 n);
+void flat_sharp(void);                          /* re-draw only the sharp copy (icons that were hidden come back) */
+void flat_refresh(void);                        /* rebuild the copies if the page or the hidden icons changed since they were made */
+void flat_hide(int i,int on);                   /* leave icon i's artwork out of the copies (its window is open); the label stays */
+int  home_hit(int x,int y);                     /* icon under a phone-local point, -1 for none */
+void home_icon_rect(int i,float*x,float*y,float*s);   /* layout rect of icon i (pager offset included) */
+void home_snap_to(int i);                       /* scrollToIcon(): put the pager on the page of icon i, no animation */
+
+/* ---- app windows (ui/app_window.c): script.js launch / goHome / applyWin / dragApp / homeRecede ... */
+extern int app_state;                  /* 0 = home, 1 = an app is open (or opening) */
+void app_init(void);
+int  app_active(void);                 /* a window is on screen, or the home screen is still easing back */
+int  app_busy(void);                   /* something is still moving */
+int  app_covers(void);                 /* an app fills the whole screen: nothing behind it needs drawing */
+float app_homeK(void),app_sharp(void),app_wallz(void);   /* home layer scale / how sharp it is (rest = blurred copy) / wallpaper zoom */
+void app_launch(int icon);
+void app_go_home(const float*vel,float vy);              /* vel: x,y,w,h,r in px/s (from a finger) or NULL */
+void app_step(float dt);
+void app_draw(void);                   /* the windows, over the home screen */
+void app_drag_begin(void);             /* finger down on the bottom strip */
+void app_drag(float dx,float dy,u32 now_ms);             /* finger moved (dy > 0 = up) */
+void app_release(float dy,float vy,u32 now_ms);          /* finger up; vy in px/ms, up = positive */
 
 /* ---- pointer dot and presenting (ui/cursor.c) */
 void cursor_move(void);

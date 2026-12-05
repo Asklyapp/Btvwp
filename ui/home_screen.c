@@ -18,6 +18,7 @@
 static const float ENT_DELAY[6]={.067f,0.f,0.f,.067f,.1f,.1f};   /* ENTER.DELAY: seconds of lag per row of icons (rows 2-3 lead) */
 Ico IC[40]; static u8 *MASK; int IW,pages; static int DKx,DKy,DKw,DKh,DW,DH,BW,BH;
 static u32 *FLAT,*BLURT,*DOCKT,*CLKFACE; static Layer FLATL;
+static u8 HIDE[40];   /* icons whose artwork is left out of the flat / blurred copies: the one that an app window is open from (hideIcon) */
 float Ps=0,Pt=0,Pv=0; int Pmov=0;                                   /* the pager: position / target / velocity (px) */
 int pd=0,pdr=0; float pdx0=0,pdsx=0,pdlx=0,pdv=0; u32 pdlt=0;   /* page drag */
 int entering=0,entP=0; u32 ent_t0=0,NOW=0; static struct tm TC; static int clk_last=-1; static u32 clk_s0=0;
@@ -26,7 +27,8 @@ static void tgt_bb(void){TD=bb;TS=SW;TOX=SX;TOY=SY;TWd=sw;THt=sh;Topq=1;}
 static void tgt_flat(void){TD=FLATL.px;TS=sw;TOX=0;TOY=0;TWd=sw;THt=sh;Topq=0;}
 /* ---- icons */
 static void ico_finish(int i,const u32*rgb){   /* artwork (xRGB) -> rounded, premultiplied hi-res texture, and the layout-size copy (4x4 samples a pixel) */
-  u32*hi=IC[i].hi,*lo=IC[i].lo;
+  u32*hi=IC[i].hi,*lo=IC[i].lo,*art=IC[i].art;
+  for(int k=0;k<IPX*IPX;k++)art[k]=0xff000000u|rgb[k];   /* the plain square artwork: the app window pins it to its top */
   for(int k=0;k<IPX*IPX;k++){u32 c=rgb[k];int m=MASK[k]; hi[k]=(u32)m<<24|(u32)((c>>16&255)*m/255)<<16|(u32)((c>>8&255)*m/255)<<8|(u32)((c&255)*m/255);}
   float s=(float)IPX/IW;
   for(int y=0;y<IW;y++)for(int x=0;x<IW;x++){int a=0,r=0,g=0,b=0;
@@ -84,7 +86,7 @@ void home_init(void){
   IW=(int)(15.4f*U+.5f); if(IW<8)IW=8; pages=(ICON_GRID+PER-1)/PER; if(pages<1)pages=1;
   for(int y=0;y<IPX;y++)for(int x=0;x<IPX;x++)MASK[y*IPX+x]=cov(sd_rr(x+.5f,y+.5f,IPX*.5f,IPX*.5f,IPX*.5f,IPX*.5f,.225f*IPX));   /* border-radius: 22.5% */
   for(int i=0;i<ICON_N&&i<40;i++){
-    IC[i].hi=alloc(IPX*IPX*4); IC[i].lo=alloc(IW*IW*4);
+    IC[i].hi=alloc(IPX*IPX*4); IC[i].lo=alloc(IW*IW*4); IC[i].art=alloc(IPX*IPX*4);
     if(inflate_raw(ICON_Z+ICON_OFF[i],ICON_OFF[i+1]-ICON_OFF[i],raw,(IPX*3+1)*IPX)){for(int k=0;k<IPX*IPX;k++)rgb[k]=0x222222;}   /* (can not happen: .app img has background #222) */
     else{
       for(int y=0;y<IPX;y++){int t=raw[y*(IPX*3+1)];const u8*in=&raw[y*(IPX*3+1)+1];u8*o=&img[y*IPX*3];const u8*pr=y?&img[(y-1)*IPX*3]:zero;   /* PNG row filters */
@@ -121,24 +123,42 @@ static void home_draw(int ox,int fly,float t){
         if(lop>0){fly_rect((float)(c->lx+bx),(float)c->ly,(float)c->lw,(float)c->lh,s,&x,&y,&w,&h);
           if(s>1.35f)tex_draw(c->l3.px,c->lw*3,c->lh*3,x,y,w,h,lop,s>1.6f); else tex_draw(c->l1.px,c->lw,c->lh,x,y,w,h,lop,0);}
         continue;}}
-    tex_blit(c->lo,IW,IW,c->gx+bx,c->gy,256); tex_blit(c->l1.px,c->lw,c->lh,c->lx+bx,c->ly,256);
+    if(!HIDE[i])tex_blit(c->lo,IW,IW,c->gx+bx,c->gy,256);   /* (the label always stays visible) */
+    tex_blit(c->l1.px,c->lw,c->lh,c->lx+bx,c->ly,256);
   }
   int dy=0; if(fly){float ud=t-ENT_DOCK, k=ud<=0?1.f:(ud<ENT_END?ent_curve(ud):0.f); dy=(int)(ENT_DOCK_Y*PS*k+.5f);}   /* the dock rises from below */
   tex_blit(DOCKT,DW,DH,DKx-1,DKy-1+dy,256);
-  for(int j=0;j<ICON_DOCK;j++){Ico*c=&IC[ICON_GRID+j]; tex_blit(c->lo,IW,IW,c->gx,c->gy+dy,256);}
+  for(int j=0;j<ICON_DOCK;j++){Ico*c=&IC[ICON_GRID+j]; if(!HIDE[ICON_GRID+j])tex_blit(c->lo,IW,IW,c->gx,c->gy+dy,256);}
   float d=1.8f*U,tot=pages*d+(pages-1)*2.f*U,x0=(sw-tot)*.5f;                                  /* .dots */
   for(int i=0;i<pages;i++)dot(x0+d*.5f+i*(d+2.f*U),sh-30.2f*U-d*.5f,d*.5f,i==cur?255:102);
 }
 int home_ox(void){return (int)(Ps<0?Ps-.5f:Ps+.5f);}
-void flat_build(void){   /* the lock-down transition: a still copy of the home screen and a blurred one (HOME_BLUR 22px, kept at 1/4 size) */
-  tgt_flat(); memset(FLAT,0,(u32)sw*sh*4); home_draw(home_ox(),0,0.f);
+static int fb_ox=0x7fffffff; static u8 fb_hide[40];   /* what the copies were made for: the pager offset and the hidden icons */
+void flat_sharp(void){tgt_flat(); memset(FLAT,0,(u32)sw*sh*4); home_draw(home_ox(),0,0.f);}   /* the still copy of the home screen */
+void flat_build(void){   /* the lock-down transition and the app windows: a still copy of the home screen and a blurred one (HOME_BLUR 22px, kept at 1/4 size) */
+  flat_sharp();
   for(int y=0;y<BH;y++)for(int x=0;x<BW;x++){int a=0,r=0,g=0,b=0;
     for(int j=0;j<4;j++)for(int i=0;i<4;i++){int sx=x*4+i,sy=y*4+j; if(sx>=sw||sy>=sh)continue; u32 p=FLAT[sy*sw+sx];a+=p>>24;r+=p>>16&255;g+=p>>8&255;b+=p&255;}
     BLURT[y*BW+x]=(u32)(a>>4)<<24|(u32)(r>>4)<<16|(u32)(g>>4)<<8|(u32)(b>>4);}
   boxblur(BLURT,BW,BH,22.f*PS/4.f,0);
+  fb_ox=home_ox(); for(int i=0;i<40;i++)fb_hide[i]=HIDE[i];
 }
-#define HOME_AWAY .88f     /* script.js HOME_AWAY: the home layer's scale while it is away */
+void flat_refresh(void){int d=fb_ox!=home_ox(); for(int i=0;i<40;i++)if(fb_hide[i]!=HIDE[i])d=1; if(d)flat_build();}
+void flat_hide(int i,int on){if(i>=0&&i<40)HIDE[i]=(u8)on;}
+void home_icon_rect(int i,float*x,float*y,float*s){Ico*c=&IC[i]; int bx=i<ICON_GRID?(i/PER)*sw+home_ox():0; *x=(float)(c->gx+bx);*y=(float)c->gy;*s=(float)IW;}
+void home_snap_to(int i){if(i<ICON_GRID){Ps=Pt=-(float)(i/PER)*sw;Pv=0.f;Pmov=0;}}   /* scrollToIcon() */
+int home_hit(int x,int y){   /* the icon (with its label) under a phone-local point; icons of the page that is on screen, then the dock */
+  int m=IW/10;
+  for(int i=0;i<ICON_GRID;i++){Ico*c=&IC[i]; int bx=(i/PER)*sw+home_ox(); if(bx>=sw||bx+sw<=0)continue;
+    int ix=c->gx+bx; if(x>=ix-m&&x<ix+IW+m&&y>=c->gy&&y<c->ly+c->lh)return i;}
+  for(int j=0;j<ICON_DOCK&&ICON_GRID+j<40;j++){Ico*c=&IC[ICON_GRID+j]; if(x>=c->gx&&x<c->gx+IW&&y>=c->gy&&y<c->gy+IW)return ICON_GRID+j;}
+  return -1;}
 void home_scene(float q){
+  if(app_active()){   /* an app window is open / opening / closing: the still home screen, zoomed back, cross-fading into the blurred copy (script.js: home / homeB, paintH) */
+    float k=app_homeK(),sharp=app_sharp(),cx=sw*.5f,cy=sh*.5f; tgt_bb();
+    if(sharp>0.f)tex_draw(FLAT,sw,sh,cx-cx*k,cy-cy*k,sw*k,sh*k,(int)(sharp*256.f),0);
+    if(sharp<1.f)tex_draw(BLURT,BW,BH,cx-cx*k,cy-cy*k,BW*4.f*k,BH*4.f*k,(int)((1.f-sharp)*256.f),0);
+    return;}
   if(lockingDown){   /* homeTo(q): scale .88 -> 1, the sharp copy fades out below q=1, the blurred one fades in then out (script.js homeTo) */
     float k=HOME_AWAY+(1.f-HOME_AWAY)*q, sharp=clampf((q-.5f)*2.f,0.f,1.f), bo=(q*1.6f<1.f?q*1.6f:1.f)*(1.f-sharp), cx=sw*.5f,cy=sh*.5f;
     tgt_bb();

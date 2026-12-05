@@ -15,7 +15,7 @@ SRC_C := kernel/main.c kernel/string.c kernel/heap.c kernel/timer.c kernel/rtc.c
          drivers/framebuffer.c drivers/mouse.c drivers/usb.c \
          gfx/layer.c gfx/draw.c gfx/text.c gfx/tex.c gfx/blur.c \
          ui/anim.c ui/boot_screen.c ui/wallpaper.c ui/lock_screen.c ui/status_bar.c ui/phone.c \
-         ui/home_screen.c ui/cursor.c ui/debug_overlay.c ui/shell.c \
+         ui/home_screen.c ui/app_window.c ui/cursor.c ui/debug_overlay.c ui/shell.c \
          assets/font.c assets/icons.c assets/inflate.c
 OBJ   := $(patsubst %.c,$(B)/%.o,$(SRC_C)) $(B)/platform/qemu_virt/entry_arm64.o
 
