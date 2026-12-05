@@ -6,6 +6,7 @@ using Windows.Data.Json;
 using Windows.UI;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Controls;
+using Windows.UI.Xaml.Input;
 using Windows.UI.Xaml.Media;
 using Windows.UI.Xaml.Media.Imaging;
 using Windows.UI.Xaml.Navigation;
@@ -163,7 +164,7 @@ namespace BlueBerryTV
             {
                 var url = await Net.TrailerUrl(a.Type, a.Id, a.Season, a.Episode);
                 if (url == null) { msg.Text = "No stream found for this title."; return; }
-                var req = new HttpRequestMessage(HttpMethod.Get, new Uri(url)); req.Headers.Referrer = new Uri(Config.EmbedOrigin);
+                var req = new Windows.Web.Http.HttpRequestMessage(Windows.Web.Http.HttpMethod.Get, new Uri(url)); req.Headers.Referer = new Uri(Config.EmbedOrigin);
                 web.NavigateWithHttpRequestMessage(req);   // the provider's own player page, referrer set like on iOS
             }
             catch (Exception ex) { msg.Text = "Couldn't start playback: " + ex.Message; }
