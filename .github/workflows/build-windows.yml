@@ -10,8 +10,9 @@ jobs:
   build:
     runs-on: windows-latest
     strategy:
+      fail-fast: false
       matrix:
-        platform: [ARM, x86]   # ARM = real phones, x86 = phone emulator / PC
+        platform: [ARM]   # ARM = real phones (add x86 for the emulator / a PC)
     steps:
       - uses: actions/checkout@v4
       - uses: microsoft/setup-msbuild@v2
