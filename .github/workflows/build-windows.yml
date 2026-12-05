@@ -27,8 +27,8 @@ jobs:
       - name: Pick an installed Windows SDK
         shell: pwsh
         run: |
-          $dir = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\Platforms\UAP" | Where-Object { $_.Name -match '^10\.0\.\d+\.0$' } | Sort-Object { [version]$_.Name } | Select-Object -Last 1
-          if (-not $dir) { Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\Platforms" -Recurse -Depth 2 | Select-Object -First 40 FullName; throw "No UWP SDK found" }
+          $dir = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\Platforms\UAP" | Where-Object { $_.Name -match '^10\.0\.\d+\.0$' -and [version]$_.Name -le [version]'10.0.22621.0' } | Sort-Object { [version]$_.Name } | Select-Object -Last 1
+          if (-not $dir) { Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\Platforms" -Recurse -Depth 2 | Select-Object -First 40 FullName; throw "No UWP SDK <= 22621 found" }
           "Using SDK $($dir.Name)"
           "SDK=$($dir.Name)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
 
