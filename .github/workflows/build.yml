@@ -1,9 +1,7 @@
 name: Build BlueBerry TV (unsigned IPA)
 
 on:
-  push:
-    branches: [main]
-  workflow_dispatch:
+  workflow_dispatch:   # manual only: no longer runs on push
 
 jobs:
   build:
