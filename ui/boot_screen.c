@@ -6,7 +6,6 @@
 #include "anim.h"
 #include "kstring.h"
 #include "pointer.h"
-#include "usb.h"
 #include "timer.h"
 
 /* ================================================================== BOOT SCREEN
@@ -42,7 +41,7 @@ void boot_progress(u32 t0){
   int lastpx=-1; float bartot=BAR_W*4.f;
   for(;;){ u32 e=now_ms()-t0; if(e>=BOOT_MS)break; float f=(float)e/BOOT_MS; int px=(int)(f*bartot);
     if(px!=lastpx){lastpx=px; bar_draw(f); blit(ifloor(BAR_X)-2,ifloor(BAR_Y)-2,(int)BAR_W+6,(int)BAR_H+6);}
-    mouse_poll(); usb_poll(); evd=evu=0; }
+    input_poll(); evd=evu=0; }
   bar_draw(1.f); blit(ifloor(BAR_X)-2,ifloor(BAR_Y)-2,(int)BAR_W+6,(int)BAR_H+6);
 }
 void boot_fade_out(void){
@@ -54,5 +53,5 @@ void boot_fade_out(void){
     for(int y=0;y<sh;y++){u32*s=&BASEL[y*sw],*b=&BFL[y*sw],*d=&bb[(SY+y)*SW+SX];
       for(int x=0;x<sw;x++){u32 c=s[x],k=b[x];
         d[x]=((((c>>16&255)*(256-o)+(k>>16&255)*o)>>8)<<16)|((((c>>8&255)*(256-o)+(k>>8&255)*o)>>8)<<8)|(((c&255)*(256-o)+(k&255)*o)>>8);}}
-    present(); mouse_poll(); usb_poll(); evd=evu=0; }
+    present(); input_poll(); evd=evu=0; }
 }

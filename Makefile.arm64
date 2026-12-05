@@ -8,16 +8,16 @@ OBJCOPY := $(CROSS)objcopy
 B       := build/arm64
 CFLAGS  := -march=armv8-a -ffreestanding -fno-pic -fno-pie -O2 -fno-stack-protector -fno-math-errno -fno-builtin \
            -fno-tree-loop-distribute-patterns -fno-asynchronous-unwind-tables -fno-unwind-tables -nostdlib \
-           -Wall -Wno-misleading-indentation -Wno-pointer-to-int-cast -Wno-int-to-pointer-cast -Iinclude
+           -Wall -Wno-misleading-indentation -Wno-pointer-to-int-cast -Wno-int-to-pointer-cast -Iinclude -Iplatform/qemu_virt
 
 SRC_C := kernel/main.c kernel/string.c kernel/heap.c kernel/timer.c kernel/rtc.c kernel/util.c \
-         kernel/arm_boot.c kernel/exc.c \
-         drivers/framebuffer.c drivers/mouse.c drivers/usb.c drivers/ramfb.c \
+         platform/qemu_virt/arm_boot.c platform/qemu_virt/exc.c platform/qemu_virt/ramfb.c \
+         drivers/framebuffer.c drivers/mouse.c drivers/usb.c \
          gfx/layer.c gfx/draw.c gfx/text.c gfx/tex.c gfx/blur.c \
          ui/anim.c ui/boot_screen.c ui/wallpaper.c ui/lock_screen.c ui/status_bar.c ui/phone.c \
          ui/home_screen.c ui/cursor.c ui/debug_overlay.c ui/shell.c \
          assets/font.c assets/icons.c assets/inflate.c
-OBJ   := $(patsubst %.c,$(B)/%.o,$(SRC_C)) $(B)/kernel/entry_arm64.o
+OBJ   := $(patsubst %.c,$(B)/%.o,$(SRC_C)) $(B)/platform/qemu_virt/entry_arm64.o
 
 all: $(B)/BlueberryOS-arm64.Image
 
@@ -25,12 +25,12 @@ $(B)/%.o: %.c $(wildcard include/*.h)
 	@mkdir -p $(dir $@)
 	$(CC) $(CFLAGS) -c $< -o $@
 
-$(B)/kernel/entry_arm64.o: kernel/entry_arm64.S
+$(B)/platform/qemu_virt/entry_arm64.o: platform/qemu_virt/entry_arm64.S
 	@mkdir -p $(dir $@)
 	$(CC) -march=armv8-a -c $< -o $@
 
-$(B)/kernel.elf: $(OBJ) kernel/link_arm64.ld
-	$(LD) -nostdlib -static -z max-page-size=4096 -T kernel/link_arm64.ld -o $@ $(OBJ)
+$(B)/kernel.elf: $(OBJ) platform/qemu_virt/link_arm64.ld
+	$(LD) -nostdlib -static -z max-page-size=4096 -T platform/qemu_virt/link_arm64.ld -o $@ $(OBJ)
 
 $(B)/BlueberryOS-arm64.Image: $(B)/kernel.elf
 	$(OBJCOPY) -O binary $< $@

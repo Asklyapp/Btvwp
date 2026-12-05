@@ -7,7 +7,6 @@
 #include "timer.h"
 #include "rtc.h"
 #include "pointer.h"
-#include "usb.h"
 
 void kmain(struct bootinfo*info){
   bi=info; SW=bi->w; SH=bi->h; bb=(u32*)BB_ADDR;
@@ -22,7 +21,7 @@ void kmain(struct bootinfo*info){
   wall_init();
   int sth=(int)(14.f*U)+2; layer_make(&LOCK,sw,sh); layer_make(&STI,sw,sth); layer_make(&STT,sw,sth); layer_make(&FPSL,sw,(int)(6.f*U)+2);
   lock_build(); status_build(); clock_build(); home_init();
-  mouse_init(); usb_init();
+  input_init();
   boot_progress(t0);
   boot_fade_out();
   shell_run();

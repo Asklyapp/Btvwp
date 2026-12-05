@@ -4,6 +4,7 @@
 #include "mathx.h"
 #include "screen.h"
 #include "pointer.h"
+#include "usb.h"
 
 /* ------------------------------------------------------------------ pointer (PS/2 + USB) and the little pointer dot */
 int mx,my,mb,pb,evd,evu,touch_only;
@@ -34,3 +35,7 @@ int mouse_poll(void){
       mx=clampi(mx+dx,SX,SX+sw-1); my=clampi(my-dy,SY,SY+sh-1); mb=mpkt[0]&1; if(mb&&!pb)evd=1; if(!mb&&pb)evu=1; pb=mb; ch=1; } }
   return ch;}
 #endif
+
+/* ------------------------------------------------------------------ the generic input entry (see pointer.h): a new device adds its poll call here */
+void input_init(void){mouse_init(); usb_init();}
+int input_poll(void){int got=mouse_poll(); got|=usb_poll(); return got;}

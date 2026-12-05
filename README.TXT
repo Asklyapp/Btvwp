@@ -32,7 +32,14 @@ ARM64 (v1.6)
   Makefile.arm64   builds build/arm64/BlueberryOS-arm64.Image for the QEMU "virt" machine (needs aarch64-linux-gnu-gcc + binutils).
                    In UTM: new VM > Emulate > Other, architecture ARM64, machine "virt", boot from "Kernel Image" = that file.
                    Display card: virtio-ramfb (or ramfb). USB: keep the default xHCI + tablet. 1 GB RAM is plenty (it needs >= 256 MB).
-  kernel/entry_arm64.S, link_arm64.ld   boot code + page tables (kernel at 0x40080000)
-  kernel/arm_boot.c (serial + start), kernel/exc.c (red crash screen: K = vector, S = ESR, L = ELR, F = FAR), drivers/ramfb.c (screen via fw_cfg)
+  platform/qemu_virt/   everything specific to the QEMU virt machine: entry_arm64.S + link_arm64.ld (boot code, page tables, kernel at 0x40080000),
+                   arm_boot.c (serial + start), exc.c (red crash screen: K = vector, S = ESR, L = ELR, F = FAR), ramfb.c (screen via fw_cfg), platform.h (addresses)
   Everything else is the same C code as the x86 build; the x86 parts are behind #ifdef __aarch64__ (timer, rtc, mouse, usb PCI access, memcpy, sin/cos).
   Screen size / time zone: ARM_FB_W, ARM_FB_H, ARM_TZ_MIN in include/config.h.
+
+v1.7 (layers, no visual change)
+  include/hal.h documents the hardware contract: screen (bootinfo + blit), touch (pointer.h), time (timer.h). ui/ and gfx/ only use those.
+  QEMU-only files moved to platform/qemu_virt/. A phone port = a new folder platform/j4core/ that provides the same three things; ui/ and gfx/ stay as they are.
+  ARM screen size is now 720x1480 (the Galaxy J4 Core panel), set by ARM_FB_W / ARM_FB_H in config.h. Render test has a 720x1480 case; the three older goldens are unchanged.
+  Still mixed with x86 and not moved yet: drivers/usb.c, drivers/mouse.c, kernel/timer.c, kernel/rtc.c (they contain #ifdef __aarch64__ branches).
+  v1.7b: touch is now one call for ui/ and the kernel: input_init() / input_poll() (include/pointer.h, drivers/mouse.c). ui/ and kernel/main.c no longer name USB or PS/2.

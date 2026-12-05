@@ -5,7 +5,6 @@
 #include "ui.h"
 #include "assets.h"
 #include "pointer.h"
-#include "usb.h"
 #include "timer.h"
 #include "rtc.h"
 
@@ -17,7 +16,7 @@ void shell_run(void){
   u32 fint=8333,fcnt=0,a_t0=0; int inanim=0; float cost=0.f;   /* frame interval in us: 120 Hz, drops to 60 Hz when a frame costs too much */
   float zone=ZONE_CSS_PX*PS;
   for(;;){
-    int got=mouse_poll(); got|=usb_poll();
+    int got=input_poll();
     u32 n=now_ms(),nu=now_us(); NOW=nu;
     if(got){
       int down=evd,up=evu; evd=evu=0; idle0=n;
