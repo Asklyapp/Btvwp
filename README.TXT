@@ -40,6 +40,6 @@ ARM64 (v1.6)
 v1.7 (layers, no visual change)
   include/hal.h documents the hardware contract: screen (bootinfo + blit), touch (pointer.h), time (timer.h). ui/ and gfx/ only use those.
   QEMU-only files moved to platform/qemu_virt/. A phone port = a new folder platform/j4core/ that provides the same three things; ui/ and gfx/ stay as they are.
-  ARM screen size is now 720x1480 (the Galaxy J4 Core panel), set by ARM_FB_W / ARM_FB_H in config.h. Render test has a 720x1480 case; the three older goldens are unchanged.
+  ARM screen size is set by ARM_FB_W / ARM_FB_H in config.h (1024x768 again: 720x1480, the Galaxy J4 Core panel, made QEMU exit in UTM SE). Render test still has a 720x1480 case; the three older goldens are unchanged.
   Still mixed with x86 and not moved yet: drivers/usb.c, drivers/mouse.c, kernel/timer.c, kernel/rtc.c (they contain #ifdef __aarch64__ branches).
   v1.7b: touch is now one call for ui/ and the kernel: input_init() / input_poll() (include/pointer.h, drivers/mouse.c). ui/ and kernel/main.c no longer name USB or PS/2.

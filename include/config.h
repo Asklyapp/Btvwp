@@ -8,8 +8,8 @@
 #define SHOW_FPS       1       /* 1: small "fps / ms per frame" readout under the status bar (set 0 to hide)           */
 #ifdef __aarch64__
 #define SHOW_DEBUG     1       /* ARM first-boot: show the USB diagnostic lines (set 0 once touch works)             */
-#define ARM_FB_W       720     /* ARM: screen size = the Galaxy J4 Core's panel (720x1480, ramfb accepts any size)     */
-#define ARM_FB_H       1480
+#define ARM_FB_W       1024    /* ARM: screen size (ramfb accepts any size). The Galaxy J4 Core panel is 720 x 1480 - that size crashed UTM SE, so it is off for now */
+#define ARM_FB_H       768
 #define ARM_TZ_MIN     0       /* ARM: the virtual clock is UTC; add your offset in minutes (e.g. 60 for UTC+1)       */
 #else
 #define SHOW_DEBUG     0       /* 1: print the USB diagnostic lines at the bottom of the screen                      */
