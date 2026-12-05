@@ -8,11 +8,12 @@ on:
 
 jobs:
   build:
-    runs-on: windows-latest
+    # windows-2022 = Visual Studio 2022 + older Windows SDKs preinstalled (ARM packaging needs SDK 22621 or lower)
+    runs-on: windows-2022
     strategy:
       fail-fast: false
       matrix:
-        platform: [ARM]   # ARM = real phones (add x86 for the emulator / a PC)
+        platform: [ARM]
     steps:
       - uses: actions/checkout@v4
       - uses: microsoft/setup-msbuild@v2
@@ -25,11 +26,24 @@ jobs:
           Export-PfxCertificate -Cert $cert -FilePath "$env:GITHUB_WORKSPACE\key.pfx" -Password $pw
           Export-Certificate -Cert $cert -FilePath "$env:GITHUB_WORKSPACE\BlueBerryTV.cer"
 
-      - name: Pick an installed Windows SDK
+      - name: Pick Windows SDK (22621 or lower, installs it if missing)
         shell: pwsh
         run: |
-          $dir = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\Platforms\UAP" | Where-Object { $_.Name -match '^10\.0\.\d+\.0$' -and [version]$_.Name -le [version]'10.0.22621.0' } | Sort-Object { [version]$_.Name } | Select-Object -Last 1
-          if (-not $dir) { Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\Platforms" -Recurse -Depth 2 | Select-Object -First 40 FullName; throw "No UWP SDK <= 22621 found" }
+          function Find-Sdk {
+            Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\Platforms\UAP" -ErrorAction SilentlyContinue |
+              Where-Object { $_.Name -match '^10\.0\.\d+\.0$' -and [version]$_.Name -le [version]'10.0.22621.0' } |
+              Sort-Object { [version]$_.Name } | Select-Object -Last 1
+          }
+          $dir = Find-Sdk
+          if (-not $dir) {
+            Write-Host "No SDK <= 22621 preinstalled, installing Windows SDK 22621..."
+            choco install windows-sdk-11-version-22h2-all -y --no-progress
+            $dir = Find-Sdk
+          }
+          if (-not $dir) {
+            Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\Platforms\UAP" -ErrorAction SilentlyContinue | ForEach-Object Name
+            throw "No UWP SDK <= 22621 found"
+          }
           "Using SDK $($dir.Name)"
           "SDK=$($dir.Name)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
 
@@ -46,6 +60,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: BlueBerryTV-${{ matrix.platform }}
+          if-no-files-found: error
           path: |
             out/**/*.appx
             out/**/Dependencies/**
