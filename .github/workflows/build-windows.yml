@@ -58,7 +58,8 @@ jobs:
           $all = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\Platforms\UAP" -ErrorAction SilentlyContinue |
             Where-Object { $_.Name -match '^10\.0\.\d+\.0$' -and [version]$_.Name -le [version]'10.0.22621.0' -and [version]$_.Name -ge [version]'10.0.17763.0' } |
             Sort-Object { [version]$_.Name } | ForEach-Object Name
-          $order = @('10.0.19041.0') + $all | Where-Object { $_ -in $all } | Select-Object -Unique
+          $order = @('10.0.19041.0') | Where-Object { $_ -in $all }
+          if (-not $order) { $order = @($all | Select-Object -First 1) }
           Write-Host "SDK candidates: $($order -join ', ')"
           $found = $false
           foreach ($sdk in $order) {
@@ -69,7 +70,7 @@ jobs:
               $common = @("-p:Configuration=Release","-p:Platform=$plat","-p:UseDotNetNativeToolchain=$native","-p:TargetPlatformVersion=$sdk")
               msbuild $proj -t:Restore -p:RestoreForce=true -p:RestoreUseStaticGraphEvaluation=false @common -v:minimal
               if ($LASTEXITCODE -ne 0) { Write-Host "RESTORE FAILED"; continue }
-              msbuild $proj -t:Build -v:minimal @common -p:AppxBundle=Never -p:UapAppxPackageBuildMode=SideloadOnly -p:AppxPackageSigningEnabled=true "-p:PackageCertificateKeyFile=$ws/key.pfx" -p:PackageCertificatePassword=bbtv "-p:AppxPackageDir=$out"
+              msbuild $proj -t:Build -v:minimal "-bl:$ws/build-$sdk-$native.binlog" @common -p:AppxBundle=Never -p:UapAppxPackageBuildMode=SideloadOnly -p:AppxPackageSigningEnabled=true "-p:PackageCertificateKeyFile=$ws/key.pfx" -p:PackageCertificatePassword=bbtv "-p:AppxPackageDir=$out"
               if (Get-ChildItem -Recurse -Filter *.appx -Path $out -ErrorAction SilentlyContinue) { $found = $true; Write-Host "BUILD OK ($sdk, native=$native)"; break }
               Write-Host "BUILD FAILED - diagnostics:"
               msbuild $proj -getProperty:NuGetTargetMoniker -getProperty:TargetFrameworkMoniker -getProperty:RuntimeIdentifier -getProperty:RuntimeIdentifiers @common
@@ -88,4 +89,5 @@ jobs:
           if-no-files-found: warn
           path: |
             out-*/**
+            *.binlog
             BlueBerryTV.cer
