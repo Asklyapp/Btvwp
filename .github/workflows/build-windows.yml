@@ -52,7 +52,7 @@ jobs:
         id: coreclr
         continue-on-error: true
         run: >
-          msbuild WindowsApp/BlueBerryTV.UWP/BlueBerryTV.UWP.csproj /restore /v:minimal
+          msbuild WindowsApp/BlueBerryTV.UWP/BlueBerryTV.UWP.csproj /restore /v:minimal "/flp1:logfile=${{ github.workspace }}/A-errors.log;errorsonly"
           /p:Configuration=Release /p:Platform=${{ matrix.platform }}
           /p:UseDotNetNativeToolchain=false
           /p:TargetPlatformVersion=${{ env.SDK }} /p:AppxBundle=Never /p:UapAppxPackageBuildMode=SideloadOnly
@@ -61,12 +61,11 @@ jobs:
           /p:PackageCertificatePassword=bbtv
           /p:AppxPackageDir=${{ github.workspace }}/out-coreclr/
 
-      # Build B (bonus, may fail): .NET Native. RestoreFallbackFolders=clear makes NuGet download the full compiler instead of the stripped copy on the runner image.
+      # Build B (bonus, may fail): .NET Native.
       - name: Build UWP package (.NET Native, optional)
         continue-on-error: true
         run: >
-          msbuild WindowsApp/BlueBerryTV.UWP/BlueBerryTV.UWP.csproj /restore /t:Rebuild /v:minimal
-          /p:RestoreFallbackFolders=clear
+          msbuild WindowsApp/BlueBerryTV.UWP/BlueBerryTV.UWP.csproj /restore /t:Rebuild /v:minimal "/flp1:logfile=${{ github.workspace }}/B-errors.log;errorsonly"
           /p:Configuration=Release /p:Platform=${{ matrix.platform }}
           /p:UseDotNetNativeToolchain=true
           /p:TargetPlatformVersion=${{ env.SDK }} /p:AppxBundle=Never /p:UapAppxPackageBuildMode=SideloadOnly
@@ -79,7 +78,11 @@ jobs:
         shell: pwsh
         run: |
           $a = Get-ChildItem -Recurse -Filter *.appx -Path out-coreclr, out-native -ErrorAction SilentlyContinue
-          if (-not $a) { throw "No .appx was produced - open the two build steps above and send me the last error lines" }
+          if (-not $a) {
+            Write-Host "=== Build A (CoreCLR) errors ==="; Get-Content A-errors.log -ErrorAction SilentlyContinue | Select-Object -Unique -First 15
+            Write-Host "=== Build B (.NET Native) errors ==="; Get-Content B-errors.log -ErrorAction SilentlyContinue | Select-Object -Unique -First 15
+            throw "No .appx was produced - the errors are printed just above"
+          }
           $a | ForEach-Object FullName
 
       - uses: actions/upload-artifact@v4
