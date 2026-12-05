@@ -47,69 +47,39 @@ jobs:
           "Using SDK $($dir.Name)"
           "SDK=$($dir.Name)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
 
-      # Restore in its own msbuild call. Legacy UWP projects evaluate the NuGet target framework (UAP) only after restore,
-      # so combining /restore with the build is what produced "One of your dependencies requires the .NET Framework".
-      - name: Restore NuGet packages (UWP)
+      # One self-healing build step: for each installed SDK (19041 first = the well-trodden default), do a clean restore,
+      # then build. Stops at the first SDK that produces an .appx. Prints diagnostics for every failure.
+      - name: Restore + build UWP package
         shell: pwsh
         run: |
           $proj = "WindowsApp/BlueBerryTV.UWP/BlueBerryTV.UWP.csproj"
-          $candidates = @($env:SDK) + (Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\Platforms\UAP" -ErrorAction SilentlyContinue |
-            Where-Object { $_.Name -match '^10\.0\.\d+\.0$' } | Sort-Object { [version]$_.Name } -Descending | ForEach-Object Name) | Select-Object -Unique
-          $ok = $false
-          foreach ($sdk in $candidates) {
-            Write-Host "=== Restore with TargetPlatformVersion=$sdk ==="
-            Remove-Item WindowsApp/BlueBerryTV.UWP/obj -Recurse -Force -ErrorAction SilentlyContinue
-            msbuild $proj -t:Restore -p:RestoreProjectStyle=PackageReference -p:RestoreForce=true -p:RestoreUseStaticGraphEvaluation=false -p:Configuration=Release -p:Platform=${{ matrix.platform }} -p:TargetPlatformVersion=$sdk -v:minimal
-            if ($LASTEXITCODE -eq 0 -and (Test-Path WindowsApp/BlueBerryTV.UWP/obj/project.assets.json)) {
-              "SDK=$sdk" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
-              $ok = $true; break
+          $plat = "${{ matrix.platform }}"
+          $ws = $env:GITHUB_WORKSPACE
+          $all = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\Platforms\UAP" -ErrorAction SilentlyContinue |
+            Where-Object { $_.Name -match '^10\.0\.\d+\.0$' -and [version]$_.Name -le [version]'10.0.22621.0' -and [version]$_.Name -ge [version]'10.0.17763.0' } |
+            Sort-Object { [version]$_.Name } | ForEach-Object Name
+          $order = @('10.0.19041.0') + $all | Where-Object { $_ -in $all } | Select-Object -Unique
+          Write-Host "SDK candidates: $($order -join ', ')"
+          $found = $false
+          foreach ($sdk in $order) {
+            foreach ($native in @('false','true')) {
+              $out = "$ws/out-$sdk-$native/"
+              Write-Host "`n########## SDK $sdk, .NET Native = $native ##########"
+              Remove-Item WindowsApp/BlueBerryTV.UWP/obj, WindowsApp/BlueBerryTV.UWP/bin -Recurse -Force -ErrorAction SilentlyContinue
+              $common = @("-p:Configuration=Release","-p:Platform=$plat","-p:UseDotNetNativeToolchain=$native","-p:TargetPlatformVersion=$sdk")
+              msbuild $proj -t:Restore -p:RestoreForce=true -p:RestoreUseStaticGraphEvaluation=false @common -v:minimal
+              if ($LASTEXITCODE -ne 0) { Write-Host "RESTORE FAILED"; continue }
+              msbuild $proj -t:Build -v:minimal @common -p:AppxBundle=Never -p:UapAppxPackageBuildMode=SideloadOnly -p:AppxPackageSigningEnabled=true "-p:PackageCertificateKeyFile=$ws/key.pfx" -p:PackageCertificatePassword=bbtv "-p:AppxPackageDir=$out"
+              if (Get-ChildItem -Recurse -Filter *.appx -Path $out -ErrorAction SilentlyContinue) { $found = $true; Write-Host "BUILD OK ($sdk, native=$native)"; break }
+              Write-Host "BUILD FAILED - diagnostics:"
+              msbuild $proj -getProperty:NuGetTargetMoniker -getProperty:TargetFrameworkMoniker -getProperty:RuntimeIdentifier -getProperty:RuntimeIdentifiers @common
+              $assets = "WindowsApp/BlueBerryTV.UWP/obj/project.assets.json"
+              if (Test-Path $assets) { $j = Get-Content $assets -Raw | ConvertFrom-Json; "assets targets: " + (($j.targets.PSObject.Properties.Name) -join ' | ') }
             }
+            if ($found) { break }
           }
-          if (-not $ok) { throw "NuGet restore failed for every installed SDK" }
-
-      # Build A: normal .NET runtime (CoreCLR). Does not need the .NET Native compiler, which is broken on the runner image.
-      - name: Build UWP package (CoreCLR)
-        id: coreclr
-        continue-on-error: true
-        run: >
-          msbuild WindowsApp/BlueBerryTV.UWP/BlueBerryTV.UWP.csproj /v:minimal "/flp1:logfile=${{ github.workspace }}/A-errors.log;errorsonly"
-          /p:Configuration=Release /p:Platform=${{ matrix.platform }}
-          /p:UseDotNetNativeToolchain=false
-          /p:TargetPlatformVersion=${{ env.SDK }} /p:AppxBundle=Never /p:UapAppxPackageBuildMode=SideloadOnly
-          /p:AppxPackageSigningEnabled=true
-          /p:PackageCertificateKeyFile=${{ github.workspace }}/key.pfx
-          /p:PackageCertificatePassword=bbtv
-          /p:AppxPackageDir=${{ github.workspace }}/out-coreclr/
-
-      - name: Clean build output (keep restored packages)
-        shell: pwsh
-        run: |
-          Remove-Item WindowsApp/BlueBerryTV.UWP/bin -Recurse -Force -ErrorAction SilentlyContinue
-          Get-ChildItem WindowsApp/BlueBerryTV.UWP/obj -Directory -ErrorAction SilentlyContinue | Remove-Item -Recurse -Force
-
-      # Build B (bonus, may fail): .NET Native.
-      - name: Build UWP package (.NET Native, optional)
-        continue-on-error: true
-        run: >
-          msbuild WindowsApp/BlueBerryTV.UWP/BlueBerryTV.UWP.csproj /t:Rebuild /v:minimal "/flp1:logfile=${{ github.workspace }}/B-errors.log;errorsonly"
-          /p:Configuration=Release /p:Platform=${{ matrix.platform }}
-          /p:UseDotNetNativeToolchain=true
-          /p:TargetPlatformVersion=${{ env.SDK }} /p:AppxBundle=Never /p:UapAppxPackageBuildMode=SideloadOnly
-          /p:AppxPackageSigningEnabled=true
-          /p:PackageCertificateKeyFile=${{ github.workspace }}/key.pfx
-          /p:PackageCertificatePassword=bbtv
-          /p:AppxPackageDir=${{ github.workspace }}/out-native/
-
-      - name: Fail if no package was produced
-        shell: pwsh
-        run: |
-          $a = Get-ChildItem -Recurse -Filter *.appx -Path out-coreclr, out-native -ErrorAction SilentlyContinue
-          if (-not $a) {
-            Write-Host "=== Build A (CoreCLR) errors ==="; Get-Content A-errors.log -ErrorAction SilentlyContinue | Select-Object -Unique -First 15
-            Write-Host "=== Build B (.NET Native) errors ==="; Get-Content B-errors.log -ErrorAction SilentlyContinue | Select-Object -Unique -First 15
-            throw "No .appx was produced - the errors are printed just above"
-          }
-          $a | ForEach-Object FullName
+          if (-not $found) { throw "No .appx produced for any SDK - see diagnostics above" }
+          Get-ChildItem -Recurse -Filter *.appx -Path $ws | ForEach-Object FullName
 
       - uses: actions/upload-artifact@v4
         if: always()
@@ -117,6 +87,5 @@ jobs:
           name: BlueBerryTV-${{ matrix.platform }}
           if-no-files-found: warn
           path: |
-            out-coreclr/**
-            out-native/**
+            out-*/**
             BlueBerryTV.cer
