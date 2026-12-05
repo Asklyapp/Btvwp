@@ -52,7 +52,7 @@ jobs:
         id: coreclr
         continue-on-error: true
         run: >
-          msbuild WindowsApp/BlueBerryTV.UWP/BlueBerryTV.UWP.csproj /restore
+          msbuild WindowsApp/BlueBerryTV.UWP/BlueBerryTV.UWP.csproj /restore /v:minimal
           /p:Configuration=Release /p:Platform=${{ matrix.platform }}
           /p:UseDotNetNativeToolchain=false
           /p:TargetPlatformVersion=${{ env.SDK }} /p:AppxBundle=Never /p:UapAppxPackageBuildMode=SideloadOnly
@@ -61,11 +61,12 @@ jobs:
           /p:PackageCertificatePassword=bbtv
           /p:AppxPackageDir=${{ github.workspace }}/out-coreclr/
 
-      # Build B (bonus, may fail): .NET Native, self-contained, no extra framework package needed.
+      # Build B (bonus, may fail): .NET Native. RestoreFallbackFolders=clear makes NuGet download the full compiler instead of the stripped copy on the runner image.
       - name: Build UWP package (.NET Native, optional)
         continue-on-error: true
         run: >
-          msbuild WindowsApp/BlueBerryTV.UWP/BlueBerryTV.UWP.csproj /restore /t:Rebuild
+          msbuild WindowsApp/BlueBerryTV.UWP/BlueBerryTV.UWP.csproj /restore /t:Rebuild /v:minimal
+          /p:RestoreFallbackFolders=clear
           /p:Configuration=Release /p:Platform=${{ matrix.platform }}
           /p:UseDotNetNativeToolchain=true
           /p:TargetPlatformVersion=${{ env.SDK }} /p:AppxBundle=Never /p:UapAppxPackageBuildMode=SideloadOnly
