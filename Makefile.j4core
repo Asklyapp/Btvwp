@@ -1,0 +1,21 @@
+# Blueberry OS - Galaxy J4 Core (32-bit ARM) stage 1 build.   make -f Makefile.j4core
+# needs: clang, lld (apt install clang lld) - no cross gcc needed
+B        := build/j4core
+CC       := clang --target=armv7a-none-eabi
+CFLAGS   := -mcpu=cortex-a53 -mfloat-abi=soft -marm -ffreestanding -fno-builtin -fno-pic -fno-pie -fno-stack-protector -O2 -nostdlib -Wall -Iinclude
+# size of the stock J4 zImage (read from the phone: word at +0x2c of the stock kernel). Our file must keep the appended device trees where they are.
+DTB_OFF  := 0x009c61e0
+all: $(B)/BlueberryOS-j4core.bin
+$(B)/entry.o: platform/j4core/entry.S
+	@mkdir -p $(B)
+	$(CC) $(CFLAGS) -DDTB_OFF=$(DTB_OFF) -c $< -o $@
+$(B)/probe.o: platform/j4core/probe.c
+	@mkdir -p $(B)
+	$(CC) $(CFLAGS) -c $< -o $@
+$(B)/kernel.elf: $(B)/entry.o $(B)/probe.o platform/j4core/link.ld
+	ld.lld -nostdlib -static -T platform/j4core/link.ld -o $@ $(B)/entry.o $(B)/probe.o
+$(B)/BlueberryOS-j4core.bin: $(B)/kernel.elf
+	llvm-objcopy -O binary $< $@
+	python3 tools/j4check.py $@ $(DTB_OFF)
+clean:
+	rm -rf $(B)

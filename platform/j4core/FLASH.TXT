@@ -1,0 +1,16 @@
+J4 Core stage 1 - how it is flashed (TWRP terminal, short lines)
+The file BlueberryOS-j4core.bin is written over the START OF THE STOCK KERNEL inside the boot partition.
+The boot header, the appended device trees and the ramdisk stay as they are. Nothing else is touched.
+
+ cd /dev/block/bootdevice/by-name
+ dd if=boot of=/sdcard/boot.bak            (BACKUP FIRST. keep this file)
+ dd if=/sdcard/BlueberryOS-j4core.bin of=boot bs=2048 seek=1
+ reboot
+
+Undo (put the stock kernel back):
+ cd /dev/block/bootdevice/by-name
+ dd if=/sdcard/boot.bak of=boot
+
+If the screen stays black/frozen: hold Power + Volume Down about 8 s to switch off, then hold Volume Up + Power to get back into TWRP.
+Assumptions that are NOT verified yet: bootloader still shows the splash/display after it loads the kernel (continuous splash);
+MDP register offsets for MSM8937; that the data after the stock zImage really are the device trees.
