@@ -4,10 +4,10 @@ SECTIONS{
  .text : { *(.text.start) *(.text*) }
  .rodata : { *(.rodata*) }
  .data : { *(.data*) }
- . = ALIGN(4);
+ . = ALIGN(4096);
  __bss_start = .;
  .bss : { *(.bss*) *(COMMON) }
- . = ALIGN(4);
+ . = ALIGN(16);
  __bss_end = .;
- /DISCARD/ : { *(.comment) *(.note*) *(.ARM.attributes) *(.eh_frame*) }
+ /DISCARD/ : { *(.comment) *(.note*) *(.eh_frame*) *(.ARM.attributes) *(.ARM.exidx*) *(.ARM.extab*) }
 }

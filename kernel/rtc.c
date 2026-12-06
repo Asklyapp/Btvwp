@@ -3,11 +3,19 @@
 #include "io.h"
 #include "config.h"
 #include "rtc.h"
+#include "timer.h"
+#ifdef BB_J4
+/* the J4 has no RTC driver yet: the clock starts at BB_EPOCH (2026-12-06 12:00:00 UTC) and counts up from power-on */
+#define BB_EPOCH 1796558400LL
+#define RTC_SECONDS ((long long)BB_EPOCH+(long long)(now_ms()/1000))
+#else
+#define RTC_SECONDS ((long long)*(volatile u32*)0x09010000UL)
+#endif
 
-#ifdef __aarch64__
+#if defined(__aarch64__) || defined(BB_J4)
 /* PL031 real time clock of the QEMU "virt" machine: one register, seconds since 1970 (UTC) */
 void rtc(struct tm*t){
-  long long s=(long long)*(volatile u32*)0x09010000UL+(long long)ARM_TZ_MIN*60;
+  long long s=RTC_SECONDS+(long long)ARM_TZ_MIN*60;
   if(s<0)s=0;
   long days=(long)(s/86400),rem=(long)(s%86400);
   long z=days+719468,era=z/146097,doe=z-era*146097,yoe=(doe-doe/1460+doe/36524-doe/146096)/365,y=yoe+era*400,doy=doe-(365*yoe+yoe/4-yoe/100),mp=(5*doy+2)/153;
