@@ -39,3 +39,6 @@ void j4_main(void){
   kmain(&info);
   for(;;)__asm__ volatile("wfe");
 }
+
+/* libgcc's divide-by-zero handler calls raise(); there is no libc here, so give it somewhere to land */
+int raise(int sig){(void)sig; for(;;)__asm__ volatile("wfe"); return 0;}
