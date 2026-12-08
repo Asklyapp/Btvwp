@@ -6,7 +6,7 @@ static inline float clampf(float v,float lo,float hi){return v<lo?lo:v>hi?hi:v;}
 static inline int clampi(int v,int lo,int hi){return v<lo?lo:v>hi?hi:v;}
 static inline int ifloor(float v){int i=(int)(v+16384.f)-16384;return i;}
 static inline float sqrtf_(float v){return __builtin_sqrtf(v);}
-#if defined(__aarch64__) || defined(BB_J4)
+#ifdef __aarch64__
 /* no x87 here: range-reduce to [-pi/2,pi/2], then a Taylor series (error < 1e-7) */
 static inline float sinf_(float x){
   const float P=3.14159265f,TP=6.28318531f,ITP=.15915494f;

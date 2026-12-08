@@ -12,6 +12,8 @@
 #include "assets.h"
 #include "timer.h"
 #include "kstring.h"
+#include "appfw.h"
+#include "tex.h"
 
 static inline float minf(float a,float b){return a<b?a:b;}
 static inline float maxf(float a,float b){return a>b?a:b;}
@@ -110,7 +112,18 @@ static void couple_home(void){   /* the focus window's part of applyWin(): who d
     else home_to(1.f-clampf((p-.08f)/.55f,0.f,1.f));}
   paint_h();}
 
+/* ---- app content (framework/app_manager.c): an app with a definition draws its own screen into a layer; the window shows it once it is mostly open */
+static int st_dark_now;                                   /* 1: the status bar is currently drawn dark (a light app is open) */
+static void sync_status(void){
+  int want=0; if(!locked&&focus>=0&&WIN[focus].vis&&appfw_dark_status(focus)&&win_p(&WIN[focus])>.8f)want=1;
+  if(want!=st_dark_now){st_dark_now=want; status_set_dark(want);}}
+int app_touch(int ev,float x,float y){   /* a finger inside an open app: -1 = not delivered (no app, or the window is moving), 0 = ok, 1 = ok and the screen must be redrawn */
+  if(cur<0||!appfw_has(cur))return -1; const Win*w=&WIN[cur];
+  if(!w->vis||w->on||w->m.s[AW]<sw-.5f||w->m.s[AH]<sh-.5f)return -1;
+  return appfw_touch(cur,ev,x,y)?1:0;}
+
 void app_init(void){
+  appfw_init(); st_dark_now=0;
   for(int i=0;i<40;i++)WIN[i].init=0;
   mov_init(&HS,1,HOME_RET_K);mov_init(&WS,1,WALL_RET_K);mov_init(&OFF,3,SETTLE_K);
   HS.s[0]=HS.t[0]=WS.s[0]=WS.t[0]=100.f; app_state=0;cur=focus=-1;hmode=0;resync=0;HSon=WSon=OFFon=0;
@@ -128,6 +141,7 @@ static void close_done(Win*w){   /* w.done of goHome() */
 void app_launch(int id){
   if(locked||app_state||id<0||id>=ICON_N||id>=40)return;
   Win*w=&WIN[id]; if(!w->init)win_init(w,id);
+  appfw_layer(id);                                                        /* an app with a definition draws its screen now, not in the middle of the animation */
   home_snap_to(id); icon_rect(w,id);                                      /* scrollToIcon(), iconRect() */
   clock_icon_update(now_ms()); flat_hide(id,1); flat_build();             /* refreshBlur(id), hideIcon(id,true) */
   w->closing=0; set_spring(w,1); set_blend(w,0.f,0.f,0);
@@ -196,7 +210,7 @@ static void win_look(const Win*w,Look*L){
   float icO=clampf((ICON_FADE_END-p)/ICON_FADE_LEN,0.f,1.f), icC=clampf((.25f-p)/.22f,0.f,1.f), ic=lerpf(icO,icC,ck);
   /* closing: the white backing goes transparent and the app fades out as the icon fades in, so the icon never blends over white */
   float bgA=1.f-ck, frA=lerpf(1.f,(1.f-icC)*(1.f-icC)*sqrtf_(clampf((p-.02f)/.3f,0.f,1.f)),ck);
-  float fr_r=(float)(APP_BG>>16&255),fr_g=(float)(APP_BG>>8&255),fr_b=(float)(APP_BG&255);
+  u32 bgc=appfw_has(w->id)?appfw_bg(w->id):APP_BG; float fr_r=(float)(bgc>>16&255),fr_g=(float)(bgc>>8&255),fr_b=(float)(bgc&255);
   float ca=frA+bgA*(1.f-frA);
   L->c0r=(int)(fr_r*frA+255.f*bgA*(1.f-frA)+.5f); L->c0g=(int)(fr_g*frA+255.f*bgA*(1.f-frA)+.5f); L->c0b=(int)(fr_b*frA+255.f*bgA*(1.f-frA)+.5f);
   L->a0=(int)(ca*255.f+.5f); if(L->c0r>255)L->c0r=255; if(L->c0g>255)L->c0g=255; if(L->c0b>255)L->c0b=255;
@@ -265,7 +279,13 @@ static void win_raster(const Look*L,const u32*art){
        if(r>255)r=255; if(gg>255)gg=255; if(b>255)b=255; d[x]=(u32)r<<16|(u32)gg<<8|(u32)b;}
       x++;}}}
 
+static void win_content(const Win*w,const Look*L){
+  const Layer*A=appfw_layer(w->id); if(!A)return;
+  float p=win_p(w); int op=(int)(clampf((p-.45f)/.4f,0.f,1.f)*256.f); op=op*L->opa>>8; if(op<=0)return;
+  if(L->x<=.5f&&L->y<=.5f&&L->w>=sw-.5f&&L->h>=sh-.5f)comp(A,0,op);   /* full screen: no scaling */
+  else{TD=bb;TS=SW;TOX=SX;TOY=SY;TWd=sw;THt=sh;Topq=1; tex_draw(A->px,A->w,A->h,L->x,L->y,L->w,L->h,op,0);}}
 void app_draw(void){   /* every window that is on screen, oldest first */
+  sync_status();
   int ord[40],n=0;
   for(int i=0;i<ICON_N&&i<40;i++)if(WIN[i].vis){int k=n++; while(k>0&&WIN[ord[k-1]].z>WIN[i].z){ord[k]=ord[k-1];k--;} ord[k]=i;}
-  for(int k=0;k<n;k++){Look L; win_look(&WIN[ord[k]],&L); win_raster(&L,IC[ord[k]].art);}}
+  for(int k=0;k<n;k++){Look L; win_look(&WIN[ord[k]],&L); win_raster(&L,IC[ord[k]].art); win_content(&WIN[ord[k]],&L);}}

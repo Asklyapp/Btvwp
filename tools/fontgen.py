@@ -1,6 +1,6 @@
 # Regenerates font.c (Inter, run on a machine that has Inter + Pillow). The kernel scales these glyphs at run time to any screen size.
 # font0: Inter SemiBold  (title, pill, date, status clock)   source size 64 px
-# font1: Inter Bold      (lock clock, battery digits)         source size 112 px, digits made tabular like font-variant-numeric:tabular-nums
+# font1: Inter Bold      (lock clock, battery digits, large titles)         source size 112 px, digits made tabular like font-variant-numeric:tabular-nums
 import os
 from PIL import Image, ImageDraw, ImageFont
 D='/usr/share/fonts/opentype/inter/'
@@ -9,7 +9,8 @@ def F(n,s):
     if not os.path.exists(p): p='/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf'
     return ImageFont.truetype(p,s)
 letters=''.join(chr(c) for c in list(range(65,91))+list(range(97,123)))
-specs=[('Inter-SemiBold.otf',64,letters+'0123456789,: ',False),('Inter-Bold.otf',112,'0123456789: ',True)]
+punct=''.join(chr(c) for c in range(33,127) if not chr(c).isalnum())   # all printable ASCII, so apps can show any text
+specs=[('Inter-SemiBold.otf',64,letters+punct+'0123456789 ',False),('Inter-Bold.otf',112,letters+punct+'0123456789 ',True)]
 data=bytearray(); out=[]
 for i,(fn,sz,chars,tab_digits) in enumerate(specs):
     f=F(fn,sz); tab={}

@@ -9,7 +9,9 @@ SRC_C := kernel/main.c kernel/string.c kernel/heap.c kernel/timer.c kernel/rtc.c
          drivers/framebuffer.c drivers/mouse.c drivers/usb.c \
          gfx/layer.c gfx/draw.c gfx/text.c gfx/tex.c gfx/blur.c \
          ui/anim.c ui/boot_screen.c ui/wallpaper.c ui/lock_screen.c ui/status_bar.c ui/phone.c \
-         ui/home_screen.c ui/app_window.c ui/cursor.c ui/debug_overlay.c ui/shell.c \
+         ui/home_screen.c ui/app_window.c ui/cursor.c ui/debug_overlay.c ui/shell.c ui/ui_main.c ui/kit/kit.c \
+         framework/app_manager.c apps/system/system_apps.c \
+         apps/system/phone/phone.c apps/system/phone/phone_data.c apps/system/phone/phone_favorites.c apps/system/phone/phone_recents.c apps/system/phone/phone_contacts.c apps/system/phone/phone_keypad.c \
          assets/font.c assets/icons.c assets/inflate.c
 OBJ   := $(patsubst %.c,build/%.o,$(SRC_C)) build/kernel/entry.o
 

@@ -6,12 +6,26 @@ BUILD
   tests/run.sh    render regression test (runs on a PC): draws the screens through the real modules and compares
                   checksums with tests/golden_*.txt.  After an intended visual change: tests/run.sh --update
 
+LAYERS (v1.9)
+  1. boot loader   boot/boot.S             loads the kernel, hands it a bootinfo block, jumps.
+  2. kernel        kernel/ drivers/ platform/   memory, clock, screen buffer, input devices.  kernel/main.c ends by calling ui_main().
+  3. UI / apps     ui/ gfx/ assets/        starts at ui/ui_main.c.  Talks to the machine ONLY through include/hal.h (screen, touch, time) + alloc() + rtc().
+  The line between 2 and 3 is checked by tools/check_layers.sh (runs with tests/run.sh): the kernel may not include UI headers, the UI may not include io.h / usb.h / platform.h.
+  Next: a small app API on top of layer 3 (draw, touch, time) so apps written in MicroPython can run without knowing about the rest.
+
+APPS (v2.0)
+  apps/system/<name>/   built-in apps, one folder each (like /Applications on iOS or /system/app on Android). First one: apps/system/phone/ (Favorites, Recents, Contacts, Keypad; UI only, sample data).
+  apps/user/            installed apps will go here later (needs the scripting language + an app loader).
+  framework/            app manager: registers apps, gives each one its own screen layer, routes touches (include/appfw.h is the app API).
+  ui/kit/               the shared look: colours, text, glyphs, list rows, keypad keys and the floating navigation bar (include/kit.h).
+  An app only uses appfw.h, kit.h, gfx.h, text.h, rtc.h, timer.h (checked by tools/check_layers.sh). To add an app: make apps/system/<name>/, define an AppDef, add one line to apps/system/system_apps.c, add its files to Makefile, Makefile.arm64 and tests/run.sh.
+
 FOLDERS
   boot/       boot.S = stage loader (loads the kernel above 1 MB, picks the VESA mode), mbr.bin, BOOT.BIN (built from boot.S)
-  kernel/     main.c (startup only), entry.S, link.ld (kernel is linked at 0x100000), heap.c, string.c, timer.c (PIT), rtc.c (CMOS clock), util.c
+  kernel/     main.c (kernel startup, then calls ui_main()), entry.S, link.ld (kernel is linked at 0x100000), heap.c, string.c, timer.c (PIT), rtc.c (CMOS clock), util.c
   drivers/    framebuffer.c (back buffer -> video memory), mouse.c (PS/2), usb.c (xHCI / EHCI / UHCI + HID touch/tablet/mouse)
   gfx/        draw.c (shapes), text.c, layer.c (layers + compositing), tex.c (textures + alpha), blur.c
-  ui/         boot_screen.c, wallpaper.c, lock_screen.c, status_bar.c, home_screen.c (icons, dock, pager),
+  ui/         ui_main.c (UI entry point), boot_screen.c, wallpaper.c, lock_screen.c, status_bar.c, home_screen.c (icons, dock, pager),
               phone.c (lock/unlock state + scene), anim.c (curves), cursor.c, debug_overlay.c, shell.c (main loop, gestures)
   include/    one header per module (ui.h = everything in ui/, config.h = the tweakable numbers)
   assets/     font.c, icons.c (generated), inflate.c
@@ -53,3 +67,11 @@ fill the window ("icon filling") and dissolves into the app, the home screen zoo
 the window follows the finger, then shrinks back into its icon (flick or long swipe) while the home screen zooms back. Interrupted moves melt into the normal path.
 Apps are plain APP_BG rectangles (include/config.h) until real apps exist. Not ported: Dynamic Island suck-in, widgets, app switcher (the middle swipe range goes home), dock slide.
 tests/app_frames.c dumps PPM frames of the animation on a PC (see its header). tests/run.sh has 7 new checks at the end of each golden file.
+
+v1.9 (kernel / UI split)
+kernel/main.c no longer contains any UI: it sets up memory, clock and the screen buffer and calls ui_main() (new file ui/ui_main.c, which holds the old boot-screen / lock / home / app setup).
+tools/check_layers.sh enforces the boundary. No visual change: all six render goldens still match.
+
+v2.0 (Phone app + app framework + UI kit)
+New: framework/, ui/kit/, apps/system/phone/. Fonts now have all printable ASCII (font0) and letters + punctuation (font1), so long icon labels now show their "..." (they were invisible before): the render goldens were updated for that.
+tests/phone_shots.c writes screenshots of the Phone app (host build, not part of run.sh).

@@ -1,7 +1,7 @@
 #ifndef BB_IO_H
 #define BB_IO_H
 #include "types.h"
-#if defined(__aarch64__) || defined(BB_J4)
+#ifdef __aarch64__
 /* ARM has no port I/O: devices are memory mapped */
 static inline u32 mmio_r32(unsigned long a){return *(volatile u32*)a;}
 static inline void mmio_w32(unsigned long a,u32 v){*(volatile u32*)a=v;}

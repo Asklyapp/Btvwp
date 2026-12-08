@@ -20,6 +20,7 @@ extern Layer LOCK,STI,STT;
 void lock_build(void);
 void status_build(void);
 void clock_build(void);
+void status_set_dark(int dark);   /* dark status bar for light apps */
 
 /* ---- phone state: the lock spring (ui/phone.c) */
 extern int locked,unlocking,lockingDown,lockvis,Lmoving,Ldone;   /* Ldone: 1 = lockingDown ends, 2 = unlock finished */
@@ -67,6 +68,7 @@ void app_draw(void);                   /* the windows, over the home screen */
 void app_drag_begin(void);             /* finger down on the bottom strip */
 void app_drag(float dx,float dy,u32 now_ms);             /* finger moved (dy > 0 = up) */
 void app_release(float dy,float vy,u32 now_ms);          /* finger up; vy in px/ms, up = positive */
+int  app_touch(int ev,float x,float y);                  /* finger inside an open app (APP_TOUCH_* of appfw.h, app-local px): -1 not delivered, 0 ok, 1 ok + redraw */
 
 /* ---- pointer dot and presenting (ui/cursor.c) */
 void cursor_move(void);
@@ -78,6 +80,7 @@ extern u32 fps_v,cost_us; extern Layer FPSL;
 extern char dbgA[64],dbgB[64],dbgC[64];
 void debug_draw(void);
 
-/* ---- the main loop (ui/shell.c) */
+/* ---- the main loop (ui/shell.c) and the UI entry point (ui/ui_main.c) */
 void shell_run(void);
+void ui_main(void);                             /* called once by the kernel (kernel/main.c); never returns */
 #endif

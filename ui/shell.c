@@ -7,12 +7,13 @@
 #include "pointer.h"
 #include "timer.h"
 #include "rtc.h"
+#include "appfw.h"
 
   /* ---- phone: lock screen, swipe up to unlock */
 void shell_run(void){
   evd=evu=0; dirty=1;
   int drag=0; float gy=0,gpy=0,gvy=0,gdy=0; u32 gpt=0;
-  int tapI=-1,adrag=0; float tapx=0,tapy=0,agx=0,agy=0,adx=0,ady=0;   /* tapI: the icon under a finger that is down (script.js tapS). adrag: a finger on the bottom strip of an open app (script.js g) */
+  int tdrag=0; int tapI=-1,adrag=0; float tapx=0,tapy=0,agx=0,agy=0,adx=0,ady=0;   /* tapI: the icon under a finger that is down (script.js tapS). adrag: a finger on the bottom strip of an open app (script.js g) */
   u32 n0=now_ms(),last=now_us(),lastrtc=n0,idle0=n0,lastclk=n0; int lastmin=T.m;
   u32 fint=8333,fcnt=0,a_t0=0; int inanim=0; float cost=0.f;   /* frame interval in us: 120 Hz, drops to 60 Hz when a frame costs too much */
   float zone=ZONE_CSS_PX*PS;
@@ -46,6 +47,10 @@ void shell_run(void){
           if(adrag){float dt=(float)(nu-gpt)*.001f; if(dt<1)dt=1; gvy=.6f*((gpy-my)/dt)+.4f*gvy; gpy=(float)my; gpt=nu; adx=mx-agx; ady=agy-my;
             if(ady>0)app_drag(adx,ady,nu/1000); dirty=1;}
           if(up&&adrag){adrag=0; app_release(ady,gvy,nu/1000); dirty=1;}
+          /* a finger inside the app (not the bottom strip): the app gets down / move / up in its own pixels */
+          if(down&&!adrag&&mx>=SX&&mx<SX+sw&&my>=SY&&my<SY+sh-(int)zone){int r=app_touch(APP_TOUCH_DOWN,(float)(mx-SX),(float)(my-SY)); if(r>=0){tdrag=1; if(r>0)dirty=1;}}
+          else if(tdrag&&up){tdrag=0; if(app_touch(APP_TOUCH_UP,(float)(mx-SX),(float)(my-SY))>0)dirty=1;}
+          else if(tdrag&&mb){if(app_touch(APP_TOUCH_MOVE,(float)(mx-SX),(float)(my-SY))>0)dirty=1;}
         }
       }
       if(!dirty)cursor_move();

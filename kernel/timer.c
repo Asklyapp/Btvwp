@@ -1,14 +1,6 @@
 /* Blueberry OS - timer (x86: PIT, ARM: generic timer) */
 #include "timer.h"
-#if defined(BB_J4)
-/* AArch32 generic timer: CNTPCT via mrrc, CNTFRQ via mrc (19.2 MHz on this chip family if the bootloader left it 0) */
-static u64 cfreq;
-static inline u64 cnt(void){u32 lo,hi;__asm__ volatile("mrrc p15,0,%0,%1,c14":"=r"(lo),"=r"(hi)::"memory");return ((u64)hi<<32)|lo;}
-void timer_init(void){u32 f;__asm__ volatile("mrc p15,0,%0,c14,c0,0":"=r"(f)); cfreq=f?f:19200000ULL;}
-u32 now_ms(void){u64 c=cnt();return (u32)((c/cfreq)*1000ULL+(c%cfreq)*1000ULL/cfreq);}
-u32 now_us(void){u64 c=cnt();return (u32)((c/cfreq)*1000000ULL+(c%cfreq)*1000000ULL/cfreq);}
-void wait_ms(u32 ms){u64 end=cnt()+(u64)ms*cfreq/1000ULL; while(cnt()<end)cpu_relax();}
-#elif defined(__aarch64__)
+#ifdef __aarch64__
 /* the ARM generic counter: CNTPCT_EL0 counts at CNTFRQ_EL0 Hz (62.5 MHz on QEMU) */
 static u64 cfreq;
 static inline u64 cnt(void){u64 v;__asm__ volatile("mrs %0, cntpct_el0":"=r"(v)::"memory");return v;}
